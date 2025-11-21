@@ -1,0 +1,50 @@
+# Test files
+test-logging.js
+test-nestjs-project/
+
+# Documentation (optional - remove if you want to include)
+IMPLEMENTATION-SUMMARY.md
+NPX-IMPLEMENTATION.md
+NPX-COMPLETION-SUMMARY.md
+TESTING-GUIDE.md
+AZURE-PIPELINE-SETUP.md
+AZURE-PIPELINE-QUICK-REF.md
+
+# Build and CI
+azure-pipelines.yml
+.github/
+.gitlab-ci.yml
+
+# Development files
+.env
+.env.example
+fix-swagger.js
+swagger.json
+
+# Logs
+logs/
+*.log
+
+# Git
+.git/
+.gitignore
+.gitattributes
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Dependencies (will be installed by npm)
+node_modules/
+
+# Lock files (optional - npm will generate)
+package-lock.json
+yarn.lock
+pnpm-lock.yaml

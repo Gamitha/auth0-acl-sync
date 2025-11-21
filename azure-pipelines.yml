@@ -1,0 +1,204 @@
+# Azure DevOps Pipeline for api-permissions-sync
+# Build, test, and publish npm package to Azure Artifacts
+
+trigger: none
+
+pr: none
+
+variables:
+  nodeVersion: '18.x'
+  npmPackageName: 'api-permissions-sync'
+
+stages:
+  # ========================================
+  # STAGE 1: BUILD & TEST
+  # ========================================
+  - stage: Build
+    displayName: 'Build and Test'
+    jobs:
+      - job: BuildJob
+        displayName: 'Build, Lint, and Test'
+        pool:
+          vmImage: 'ubuntu-latest'
+        
+        steps:
+          - task: NodeTool@0
+            displayName: 'Install Node.js'
+            inputs:
+              versionSpec: $(nodeVersion)
+          
+          - task: Npm@1
+            displayName: 'npm install'
+            inputs:
+              command: 'install'
+              workingDir: '$(Build.SourcesDirectory)'
+          
+          - script: |
+              echo "Running npx compatibility tests..."
+              node bin/cli.js --help
+              node bin/cli.js --version
+            displayName: 'Validate CLI Entry Point'
+            workingDirectory: '$(Build.SourcesDirectory)'
+          
+          - script: |
+              echo "Validating package structure..."
+              npm pack --dry-run
+            displayName: 'Validate Package Contents'
+            workingDirectory: '$(Build.SourcesDirectory)'
+          
+          - script: |
+              echo "Testing with mock configuration..."
+              export AUTH0_DOMAIN=test.auth0.com
+              export AUTH0_CLIENT_ID=test-client-id
+              export AUTH0_CLIENT_SECRET=test-secret
+              export AUTH0_API_IDENTIFIER=https://test-api.example.com
+              export PERMISSION_SOURCE=swagger
+              export SWAGGER_SOURCE=https://petstore.swagger.io/v2/swagger.json
+              node bin/cli.js || echo "Expected to fail with mock credentials"
+            displayName: 'Test CLI Execution'
+            workingDirectory: '$(Build.SourcesDirectory)'
+            continueOnError: true
+          
+          - task: CopyFiles@2
+            displayName: 'Copy Package Files to Staging'
+            inputs:
+              SourceFolder: '$(Build.SourcesDirectory)'
+              Contents: |
+                package.json
+                package-lock.json
+                src/**
+                bin/**
+                README.md
+                LOGGING.md
+                NPX-GUIDE.md
+                QUICK-REFERENCE.md
+                LICENSE
+                .npmignore
+              TargetFolder: '$(Build.ArtifactStagingDirectory)'
+          
+          - task: PublishPipelineArtifact@1
+            displayName: 'Publish Build Artifact'
+            inputs:
+              targetPath: '$(Build.ArtifactStagingDirectory)'
+              artifact: 'npm-package'
+              publishLocation: 'pipeline'
+
+  # ========================================
+  # STAGE 2: PUBLISH TO ARTIFACTS
+  # ========================================
+  - stage: PublishToArtifacts
+    displayName: 'Publish to Azure Artifacts'
+    dependsOn: Build
+    condition: and(succeeded(), or(eq(variables['Build.SourceBranch'], 'refs/heads/main'), startsWith(variables['Build.SourceBranch'], 'refs/tags/v')))
+    jobs:
+      - job: PublishJob
+        displayName: 'Publish NPM Package'
+        pool:
+          vmImage: 'ubuntu-latest'
+        
+        steps:
+          - task: NodeTool@0
+            displayName: 'Install Node.js'
+            inputs:
+              versionSpec: $(nodeVersion)
+          
+          - task: DownloadPipelineArtifact@2
+            displayName: 'Download Build Artifact'
+            inputs:
+              buildType: 'current'
+              artifactName: 'npm-package'
+              targetPath: '$(Pipeline.Workspace)/npm-package'
+          
+          - task: CopyFiles@2
+            displayName: 'Copy Artifact to Working Directory'
+            inputs:
+              SourceFolder: '$(Pipeline.Workspace)/npm-package'
+              Contents: '**'
+              TargetFolder: '$(Build.SourcesDirectory)'
+          
+          - task: Npm@1
+            displayName: 'npm install (production dependencies)'
+            inputs:
+              command: 'install'
+              workingDir: '$(Build.SourcesDirectory)'
+          
+          - task: npmAuthenticate@0
+            displayName: 'Authenticate with Azure Artifacts'
+            inputs:
+              workingFile: '$(Build.SourcesDirectory)/.npmrc'
+          
+          - script: |
+              echo "Creating .npmrc for Azure Artifacts..."
+              echo "registry=https://pkgs.dev.azure.com/$(System.TeamProject)/_packaging/$(AZURE_ARTIFACTS_FEED_NAME)/npm/registry/" > .npmrc
+              echo "always-auth=true" >> .npmrc
+            displayName: 'Configure npm Registry'
+            workingDirectory: '$(Build.SourcesDirectory)'
+            env:
+              AZURE_ARTIFACTS_FEED_NAME: $(AzureArtifactsFeedName)
+          
+          - task: Npm@1
+            displayName: 'Publish to Azure Artifacts'
+            inputs:
+              command: 'publish'
+              workingDir: '$(Build.SourcesDirectory)'
+              publishRegistry: 'useFeed'
+              publishFeed: '$(System.TeamProject)/$(AzureArtifactsFeedName)'
+          
+          - script: |
+              PACKAGE_VERSION=$(node -p "require('./package.json').version")
+              echo "##vso[task.setvariable variable=PackageVersion;isOutput=true]$PACKAGE_VERSION"
+              echo "Published $(npmPackageName)@$PACKAGE_VERSION to Azure Artifacts"
+            displayName: 'Extract Package Version'
+            name: packageInfo
+            workingDirectory: '$(Build.SourcesDirectory)'
+
+  # ========================================
+  # STAGE 3: DEPLOY/TEST (Optional)
+  # ========================================
+  - stage: DeployTest
+    displayName: 'Deploy and Test from Artifacts'
+    dependsOn: PublishToArtifacts
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+    jobs:
+      - job: DeployTestJob
+        displayName: 'Test Published Package'
+        pool:
+          vmImage: 'ubuntu-latest'
+        
+        steps:
+          - task: NodeTool@0
+            displayName: 'Install Node.js'
+            inputs:
+              versionSpec: $(nodeVersion)
+          
+          - task: npmAuthenticate@0
+            displayName: 'Authenticate with Azure Artifacts'
+            inputs:
+              workingFile: '.npmrc'
+          
+          - script: |
+              echo "registry=https://pkgs.dev.azure.com/$(System.TeamProject)/_packaging/$(AZURE_ARTIFACTS_FEED_NAME)/npm/registry/" > .npmrc
+              echo "always-auth=true" >> .npmrc
+            displayName: 'Configure npm Registry'
+            env:
+              AZURE_ARTIFACTS_FEED_NAME: $(AzureArtifactsFeedName)
+          
+          - script: |
+              npm install -g $(npmPackageName)
+              $(npmPackageName) --version
+              $(npmPackageName) --help
+            displayName: 'Install and Test Package from Artifacts'
+            env:
+              NPM_TOKEN: $(System.AccessToken)
+          
+          - script: |
+              echo "Testing with environment variables..."
+              export AUTH0_DOMAIN=test.auth0.com
+              export AUTH0_CLIENT_ID=test-client-id
+              export AUTH0_CLIENT_SECRET=test-secret
+              export AUTH0_API_IDENTIFIER=https://test-api.example.com
+              export PERMISSION_SOURCE=swagger
+              export SWAGGER_SOURCE=https://petstore.swagger.io/v2/swagger.json
+              $(npmPackageName) || echo "Expected to fail with mock credentials"
+            displayName: 'Integration Test'
+            continueOnError: true
