@@ -1,9 +1,12 @@
 {
   "name": "api-permissions-sync",
   "version": "1.0.0",
-  "description": "Automatically sync API permissions from Swagger documentation to Auth0",
+  "description": "Automatically sync API permissions from Swagger/OpenAPI or NestJS decorators to Auth0. Run with npx - no installation required.",
   "main": "src/index.js",
   "type": "module",
+  "bin": {
+    "api-permissions-sync": "./bin/cli.js"
+  },
   "scripts": {
     "start": "node src/index.js",
     "sync": "node src/index.js",
@@ -14,10 +17,26 @@
     "swagger",
     "openapi",
     "permissions",
-    "sync"
+    "sync",
+    "nestjs",
+    "api",
+    "rbac"
   ],
   "author": "",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/yourusername/api-permissions-sync"
+  },
+  "files": [
+    "src/",
+    "bin/",
+    "README.md",
+    "LOGGING.md",
+    "NPX-GUIDE.md",
+    "QUICK-REFERENCE.md",
+    "LICENSE"
+  ],
   "dependencies": {
     "axios": "^1.6.2",
     "dotenv": "^16.3.1",

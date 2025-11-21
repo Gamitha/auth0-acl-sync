@@ -9,9 +9,73 @@ import { logger, logStartupConfig } from './logger.js';
 dotenv.config();
 
 /**
+ * Show help message
+ */
+function showHelp() {
+  console.log(`
+API Permissions Sync - Automatically sync API permissions to Auth0
+
+Usage:
+  npx api-permissions-sync                    Run with .env configuration
+  AUTH0_DOMAIN=... npx api-permissions-sync   Run with environment variables
+
+Environment Variables:
+  Required:
+    AUTH0_DOMAIN              Your Auth0 domain (e.g., your-tenant.auth0.com)
+    AUTH0_CLIENT_ID           Machine-to-Machine application client ID
+    AUTH0_CLIENT_SECRET       Machine-to-Machine application client secret
+    AUTH0_API_IDENTIFIER      Target API identifier in Auth0
+
+  Permission Source:
+    PERMISSION_SOURCE         'swagger' or 'nestjs' (default: swagger)
+
+  Swagger Source (when PERMISSION_SOURCE=swagger):
+    SWAGGER_SOURCE            URL or file path to Swagger/OpenAPI spec
+
+  NestJS Source (when PERMISSION_SOURCE=nestjs):
+    NESTJS_PROJECT_PATH       Path to NestJS project root
+
+Options:
+  --help, -h                  Show this help message
+  --version, -v               Show version information
+
+Examples:
+  npx api-permissions-sync
+  
+  AUTH0_DOMAIN=tenant.auth0.com \\
+  AUTH0_CLIENT_ID=abc123 \\
+  AUTH0_CLIENT_SECRET=secret \\
+  AUTH0_API_IDENTIFIER=https://api.example.com \\
+  PERMISSION_SOURCE=swagger \\
+  SWAGGER_SOURCE=https://api.example.com/swagger.json \\
+  npx api-permissions-sync
+
+Documentation: https://github.com/yourusername/api-permissions-sync
+`);
+}
+
+/**
+ * Show version information
+ */
+function showVersion() {
+  console.log('api-permissions-sync v1.0.0');
+}
+
+/**
  * Main function to sync API permissions
  */
 async function syncApiPermissions() {
+  // Check for help or version flags
+  const args = process.argv.slice(2);
+  if (args.includes('--help') || args.includes('-h')) {
+    showHelp();
+    process.exit(0);
+  }
+  if (args.includes('--version') || args.includes('-v')) {
+    showVersion();
+    process.exit(0);
+  }
+
   logger.info('🚀 Starting API Permissions Sync...');
   logStartupConfig();
   logger.info('');

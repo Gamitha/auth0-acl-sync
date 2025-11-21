@@ -1,6 +1,6 @@
 # API Permissions Sync
 
-Automatically synchronize API permissions from Swagger/OpenAPI documentation to Auth0. This tool parses your API documentation and creates corresponding permissions (scopes) in your Auth0 API, perfect for CI/CD pipelines.
+Automatically synchronize API permissions from Swagger/OpenAPI documentation or NestJS decorators to Auth0. This tool parses your API documentation or source code and creates corresponding permissions (scopes) in your Auth0 API, perfect for CI/CD pipelines.
 
 ## Features
 
@@ -11,6 +11,7 @@ Automatically synchronize API permissions from Swagger/OpenAPI documentation to 
 - 🎯 Smart permission naming (e.g., `POST /api/user` → `user:create`)
 - ♻️ Idempotent - safe to run multiple times
 - 🚀 Perfect for deployment pipelines
+- 📦 **Run directly with npx** - no installation required
 - 📊 **Comprehensive logging** with Winston
   - Console, file, and syslog support
   - Daily log rotation with size limits
@@ -54,12 +55,26 @@ The tool automatically maps endpoints to permissions following this pattern:
 
 ## Prerequisites
 
-- Node.js 18+ 
+- Node.js 18+ (for local development or if not using npx)
 - An Auth0 account with an API configured
 - A Machine-to-Machine application with Auth0 Management API access
-- Your Swagger/OpenAPI documentation (JSON or YAML)
+- Your Swagger/OpenAPI documentation (JSON or YAML) OR NestJS project with @RequirePermissions decorators
 
-## Setup
+## Quick Start with npx
+
+No installation required! Just set your environment variables and run:
+
+```bash
+AUTH0_DOMAIN=your-domain.auth0.com \
+AUTH0_CLIENT_ID=your-client-id \
+AUTH0_CLIENT_SECRET=your-client-secret \
+AUTH0_API_IDENTIFIER=https://your-api-identifier \
+PERMISSION_SOURCE=swagger \
+SWAGGER_SOURCE=https://api.example.com/swagger.json \
+npx api-permissions-sync
+```
+
+## Setup (For Local Development)
 
 ### 1. Install Dependencies
 
@@ -130,7 +145,34 @@ SYSLOG_ENABLED=false
 
 ## Usage
 
-### Run Locally
+### Using npx (Recommended)
+
+Run directly without installation:
+
+```bash
+npx api-permissions-sync
+```
+
+Or with environment variables:
+
+```bash
+AUTH0_DOMAIN=your-domain.auth0.com \
+AUTH0_CLIENT_ID=your-client-id \
+AUTH0_CLIENT_SECRET=your-client-secret \
+AUTH0_API_IDENTIFIER=https://your-api-identifier \
+PERMISSION_SOURCE=swagger \
+SWAGGER_SOURCE=https://api.example.com/swagger.json \
+npx api-permissions-sync
+```
+
+Or using a `.env` file in the current directory:
+
+```bash
+# Create .env file first
+npx api-permissions-sync
+```
+
+### Run Locally (For Development)
 
 ```bash
 npm start
@@ -206,17 +248,15 @@ jobs:
         with:
           node-version: '18'
       
-      - name: Install dependencies
-        run: npm install
-      
-      - name: Sync permissions to Auth0
+      - name: Sync permissions to Auth0 with npx
         env:
           AUTH0_DOMAIN: ${{ secrets.AUTH0_DOMAIN }}
           AUTH0_CLIENT_ID: ${{ secrets.AUTH0_CLIENT_ID }}
           AUTH0_CLIENT_SECRET: ${{ secrets.AUTH0_CLIENT_SECRET }}
           AUTH0_API_IDENTIFIER: ${{ secrets.AUTH0_API_IDENTIFIER }}
-          SWAGGER_FILE_PATH: ./swagger.json
-        run: npm start
+          PERMISSION_SOURCE: swagger
+          SWAGGER_SOURCE: ./swagger.json
+        run: npx api-permissions-sync
 ```
 
 ### GitLab CI
@@ -226,10 +266,10 @@ sync-auth0-permissions:
   stage: deploy
   image: node:18
   script:
-    - npm install
-    - npm start
+    - npx api-permissions-sync
   variables:
-    SWAGGER_FILE_PATH: ./swagger.json
+    PERMISSION_SOURCE: swagger
+    SWAGGER_SOURCE: ./swagger.json
   only:
     - main
 ```
@@ -404,6 +444,35 @@ Error: Failed to parse Swagger documentation
 ```
 
 **Solution**: Validate your Swagger/OpenAPI file at [Swagger Editor](https://editor.swagger.io/).
+
+## Publishing to npm (For Maintainers)
+
+To make this package available via `npx` globally:
+
+1. **Create npm account** (if you don't have one):
+   ```bash
+   npm adduser
+   ```
+
+2. **Update package.json** with your repository URL and author info
+
+3. **Test locally** before publishing:
+   ```bash
+   npm link
+   api-permissions-sync --help
+   ```
+
+4. **Publish to npm**:
+   ```bash
+   npm publish
+   ```
+
+5. **Test with npx**:
+   ```bash
+   npx api-permissions-sync --help
+   ```
+
+The `bin/cli.js` entry point and `bin` field in `package.json` enable npx compatibility.
 
 ## Security Notes
 
